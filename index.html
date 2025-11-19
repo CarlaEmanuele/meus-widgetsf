@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Untitled</title>
+    
+
+  </head>
+    
+  <body>
+  <!-- CÓDIGO MESTRE UNIFICADO - v15 (SUBSTACK QUINZENAL) -->
+<!-- Contém a lógica de "semana sim, semana não" -->
+
+<style>
+  /* O CSS é idêntico ao v14, não muda nada na aparência */
+  :root {
+    --cor-fundo-widget: #1F1F1F;
+    --cor-texto: #D1D1D1;
+    --cor-borda: #333333;
+    --cor-marcado: #5C1A1B;
+    --cor-texto-marcado: #FFFFFF;
+    --cor-numeros: #888888;
+    --cor-quadradinho-fundo: #2A2A2A;
+  }
+
+  body {
+    font-family: "Lora", "Georgia", "Times New Roman", serif;
+    background-color: transparent;
+    color: var(--cor-texto);
+    margin: 0;
+    padding: 0;
+    width: 180px;
+  }
+
+  .habit-widget {
+    background-color: var(--cor-fundo-widget);
+    border: 1px solid var(--cor-borda);
+    border-radius: 8px;
+    padding: 6px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  #calendar table {
+    border-collapse: separate;
+    border-spacing: 2px;
+    width: 100%;
+  }
+
+  #calendar td>span {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    height: 16px;
+    background-color: #2A2A2A;
+    border-radius: 4px;
+    font-size: 10px;
+    color: var(--cor-numeros);
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+  }
+
+  .habit-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 6px;
+    font-weight: 600;
+    font-size: 13px;
+  }
+
+  .habit-footer {
+    margin-top: 6px;
+  }
+
+  .complete-button {
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--cor-borda);
+    border-radius: 4px;
+    padding: 4px 6px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+    margin-bottom: 6px;
+  }
+
+  .habit-icon {
+    margin-right: 6px;
+  }
+
+  #calendar .month,
+  #calendar .day-header {
+    display: none;
+  }
+
+  #calendar td {
+    padding: 0;
+  }
+
+  #calendar td>span:hover {
+    background-color: #333;
+  }
+
+  #calendar td.marcado>span {
+    background-color: var(--cor-marcado);
+    color: var(--cor-texto-marcado);
+    font-weight: bold;
+  }
+
+  #calendar td.fora>span {
+    opacity: 0.1;
+    cursor: default;
+  }
+
+  .checkbox {
+    width: 12px;
+    height: 12px;
+    border: 1px solid var(--cor-numeros);
+    border-radius: 3px;
+    margin-right: 5px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: transparent;
+    font-size: 10px;
+  }
+
+  .complete-button.concluido .checkbox {
+    background-color: var(--cor-marcado);
+    border-color: var(--cor-marcado);
+    color: var(--cor-texto-marcado);
+  }
+
+  .streak-counter {
+    font-size: 11px;
+    color: var(--cor-numeros);
+    margin-bottom: 6px;
+  }
+
+  .progress-text {
+    font-size: 10px;
+    color: var(--cor-numeros);
+  }
+
+  .progress-container {
+    width: 100%;
+    height: 8px;
+    border-radius: 4px;
+    margin-bottom: 4px;
+    position: relative;
+    overflow: hidden;
+    background-color: var(--cor-quadradinho-fundo);
+  }
+
+  .progress-bar {
+    width: 0%;
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.5s ease-in-out;
+    background-color: var(--cor-marcado);
+  }
+</style>
+
+<!-- ======================================================================= -->
+<!-- PARTE 2: A ESTRUTURA (HTML) -->
+<!-- ======================================================================= -->
+<div class="habit-widget">
+  <div class="habit-header">
+    <span class="habit-icon">🗞️</span>
+    <span class="habit-title">Postar no Substack</span>
+  </div>
+  <div id="calendar"></div>
+  <div class="habit-footer">
+    <div class="complete-button" onclick="markToday()">
+      <span class="checkbox">✓</span>
+      <span>Concluir</span>
+    </div>
+    <div class="streak-counter"></div>
+    <div class="progress-container">
+      <div class="progress-bar"></div>
+    </div>
+    <div class="progress-text"></div>
+  </div>
+</div>
+
+
+<!-- ======================================================================= -->
+<!-- PARTE 3: A FUNCIONALIDADE (JAVASCRIPT QUINZENAL) -->
+<!-- ======================================================================= -->
+<script>
+  // --- LÓGICA DO WIDGET DE HÁBITOS - v15 (SUBSTACK QUINZENAL) ---
+
+  function toLocalDateString(date) {
+    const year = date.getFullYear();
+    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    const day = date.getDate().toString().padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  function getWeekNumber(d) {
+    d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+    var yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    var weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    return weekNo;
+  }
+
+  function buildCalendar(year, month) {
+    const calendarDiv = document.getElementById('calendar');
+    if (!calendarDiv) return;
+    calendarDiv.innerHTML = '';
+    const table = document.createElement('table');
+    const firstDay = new Date(year, month, 1);
+    const startingDay = firstDay.getDay() === 0 ? 6 : firstDay.getDay() - 1;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    let date = 1;
+    for (let i = 0; i < 6; i++) {
+      const row = document.createElement('tr');
+      for (let j = 0; j < 7; j++) {
+        const cell = document.createElement('td');
+        const span = document.createElement('span');
+        if (i === 0 && j < startingDay) {
+          span.textContent = '';
+          cell.classList.add('fora');
+        } else if (date > daysInMonth) {
+          span.textContent = '';
+          cell.classList.add('fora');
+        } else {
+          span.textContent = date;
+          const currentDate = new Date(year, month, date);
+          const dateStr = toLocalDateString(currentDate);
+          cell.setAttribute('data-date', dateStr);
+
+          const storageKey = `habit-Substack-${dateStr}`;
+          if (localStorage.getItem(storageKey) === 'true') {
+            cell.classList.add('marcado');
+          }
+
+          cell.onclick = function() {
+            const clickedDateStr = this.getAttribute('data-date');
+            const clickedStorageKey = `habit-Substack-${clickedDateStr}`;
+            this.classList.toggle('marcado');
+            if (this.classList.contains('marcado')) {
+              localStorage.setItem(clickedStorageKey, 'true');
+            } else {
+              localStorage.removeItem(clickedStorageKey);
+            }
+            updateAll();
+          };
+          date++;
+        }
+        cell.appendChild(span);
+        row.appendChild(cell);
+      }
+      table.appendChild(row);
+      if (date > daysInMonth) break;
+    }
+    calendarDiv.appendChild(table);
+  }
+
+  function markToday() {
+    const today = new Date();
+    const todayStr = toLocalDateString(today);
+    const todayCell = document.querySelector(`td[data-date='${todayStr}']`);
+    if (todayCell) {
+      todayCell.click();
+    }
+  }
+
+  function updateAll() {
+    const today = new Date();
+    const weekNumber = getWeekNumber(today);
+    const isPostWeek = weekNumber % 2 === 0; // Semanas pares são de postar
+
+    let isPostedThisWeek = false;
+    if (isPostWeek) {
+      const allCells = document.querySelectorAll('td[data-date]');
+      allCells.forEach(cell => {
+        const cellDate = new Date(cell.getAttribute('data-date'));
+        if (getWeekNumber(cellDate) === weekNumber && cell.classList.contains('marcado')) {
+          isPostedThisWeek = true;
+        }
+      });
+    }
+
+    const progressBar = document.querySelector('.progress-bar');
+    const progressText = document.querySelector('.progress-text');
+    const streakCounter = document.querySelector('.streak-counter');
+    const completeButton = document.querySelector('.complete-button');
+
+    if (isPostWeek) {
+      if (isPostedThisWeek) {
+        progressBar.style.width = '100%';
+        progressText.textContent = 'Postado!';
+        streakCounter.textContent = '✅ Meta da semana concluída';
+      } else {
+        progressBar.style.width = '50%';
+        progressText.textContent = 'Aguardando post...';
+        streakCounter.textContent = '🔥 Semana de postar!';
+      }
+    } else {
+      progressBar.style.width = '0%';
+      progressText.textContent = 'Semana de descanso';
+      streakCounter.textContent = '☕';
+    }
+
+    const todayStr = toLocalDateString(today);
+    const todayStorageKey = `habit-Substack-${todayStr}`;
+    if (localStorage.getItem(todayStorageKey) === 'true') {
+      completeButton.classList.add('concluido');
+    } else {
+      completeButton.classList.remove('concluido');
+    }
+  }
+
+  const today = new Date();
+  buildCalendar(today.getFullYear(), today.getMonth());
+  updateAll();
+</script>
+    
+  </body>
+  
+</html>
